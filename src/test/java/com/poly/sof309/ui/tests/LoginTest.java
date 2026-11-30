@@ -1,54 +1,66 @@
 package com.poly.sof309.ui.tests;
 
 import com.poly.sof309.ui.pages.LoginPage;
-import org.junit.jupiter.api.*;
+import com.poly.sof309.ui.utils.DriverManager;
+import com.poly.sof309.ui.utils.TestListener;
 import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.chrome.ChromeDriver;
-import org.openqa.selenium.chrome.ChromeOptions;
-import java.time.Duration;
+import org.testng.Assert;
+import org.testng.SkipException;
+import org.testng.annotations.*;
 
 /**
- * =========================================================================
- * [Y4] KỊCH BẢN CHẠY SELENIUM TEST TRÊN TRÌNH DUYỆT THỰC TẾ
- * Hỗ trợ cả chế độ có giao diện (Local) và chế độ Headless (GitHub Actions).
- * =========================================================================
+ * Kịch bản kiểm thử giao diện Đăng nhập bằng Selenium POM + TestNG (Tuần 3 & Tuần 4 - Y4).
+ * Áp dụng: Groups (smoke/regression), DataProvider (Data-Driven) và TestListener chụp ảnh lỗi.
  */
+@Listeners(TestListener.class)
 public class LoginTest {
+    private static final String BASE_URL = System.getProperty("app.baseUrl", "http://localhost:8080");
     private WebDriver driver;
     private LoginPage loginPage;
-    private final String BASE_URL = "http://localhost:8080/login"; // URL web của sinh viên
 
-    @BeforeEach
+    @BeforeMethod(alwaysRun = true)
     public void setUp() {
-        ChromeOptions options = new ChromeOptions();
-        // Kiểm tra nếu đang chạy trên CI/CD GitHub Actions thì tự bật Headless
-        if (Boolean.parseBoolean(System.getenv("CI"))) {
-            options.addArguments("--headless=new");
-            options.addArguments("--no-sandbox");
-            options.addArguments("--disable-dev-shm-usage");
+        if (!DriverManager.isServerReachable("localhost", 8080, 1500)) {
+            throw new SkipException("Bỏ qua UI test vì máy chủ Web localhost:8080 chưa khởi động.");
         }
-        
-        driver = new ChromeDriver(options);
-        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(5));
-        driver.manage().window().maximize();
+        driver = DriverManager.initDriver();
         loginPage = new LoginPage(driver);
     }
 
-    @AfterEach
+    @AfterMethod(alwaysRun = true)
     public void tearDown() {
-        if (driver != null) {
-            driver.quit();
+        DriverManager.quitDriver();
+    }
+
+    @DataProvider(name = "loginAccounts")
+    public Object[][] getLoginAccounts() {
+        return new Object[][]{
+                {"admin", "123456", true},
+                {"admin", "wrongPass", false},
+                {"ADMIN", "123456", false}
+        };
+    }
+
+    @Test(dataProvider = "loginAccounts", groups = {"smoke"}, description = "TC_AUTH_01/06: Data-Driven kiểm thử đăng nhập nhiều bộ tài khoản")
+    public void testLoginDataDriven(String username, String password, boolean expectedSuccess) {
+        loginPage.open(BASE_URL);
+        loginPage.login(username, password);
+
+        String currentUrl = driver.getCurrentUrl();
+        if (expectedSuccess) {
+            boolean redirected = currentUrl.contains("/admin/dashboard") || currentUrl.contains("/pos");
+            Assert.assertTrue(redirected, "Đăng nhập hợp lệ phải chuyển sang /admin/dashboard hoặc /pos");
+        } else {
+            String errorMsg = loginPage.getErrorMessage();
+            Assert.assertFalse(errorMsg.isEmpty(), "Đăng nhập sai phải hiển thị thông báo lỗi SweetAlert2");
         }
     }
 
-    @Test
-    @DisplayName("Test giao diện đăng nhập thành công")
-    @Disabled("Bỏ comment @Disabled khi đã khởi động web ở local để chạy thật")
-    public void testLoginSuccessUI() {
-        driver.get(BASE_URL);
-        loginPage.login("admin", "123");
-        Assertions.assertTrue(driver.getCurrentUrl().contains("/home") || driver.getCurrentUrl().contains("/dashboard"),
-                "Sau khi đăng nhập thành công phải chuyển về trang chủ");
+    @Test(groups = {"regression"}, description = "TC_AUTH_04: Đăng nhập thất bại khi bỏ trống mật khẩu")
+    public void testLoginEmptyPasswordUI() {
+        loginPage.open(BASE_URL);
+        loginPage.login("admin", "");
+        Assert.assertTrue(driver.getCurrentUrl().contains("/login"),
+                "Khi bỏ trống mật khẩu, trình duyệt phải giữ nguyên ở màn hình /login");
     }
 }
-

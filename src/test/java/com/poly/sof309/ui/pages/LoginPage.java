@@ -2,39 +2,55 @@ package com.poly.sof309.ui.pages;
 
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.time.Duration;
 
 /**
- * =========================================================================
- * [Y4] MẪU PAGE OBJECT MODEL (POM) CHO TRANG ĐĂNG NHẬP
- * Class này chỉ quản lý các phần tử (Locator) và hành động trên trang Web.
- * =========================================================================
+ * Page Object Model (POM - Tuần 3) cho màn hình Đăng nhập Admin/POS (login_admin.jsp).
+ * Quản lý tập trung toàn bộ Locator và tương tác DOM bằng WebDriverWait.
  */
 public class LoginPage {
-    private WebDriver driver;
+    private final WebDriver driver;
+    private final WebDriverWait wait;
 
-    // 1. Định nghĩa các Locator trên trang đăng nhập của web cá nhân
-    private By txtUsername = By.id("username");
-    private By txtPassword = By.id("password");
-    private By btnLogin = By.xpath("//button[@type='submit']");
-    private By lblErrorMessage = By.id("error-message");
+    // Các Locator khớp với file src/main/webapp/views/auth/login_admin.jsp
+    private final By txtUsername = By.name("username");
+    private final By txtPassword = By.name("password");
+    private final By btnLogin = By.xpath("//button[@type='submit']");
+    private final By swalErrorText = By.cssSelector(".swal2-html-container");
+    private final By swalConfirmBtn = By.cssSelector(".swal2-confirm");
 
     public LoginPage(WebDriver driver) {
         this.driver = driver;
+        this.wait = new WebDriverWait(driver, Duration.ofSeconds(10));
     }
 
-    // 2. Các hành động nghiệp vụ
+    public void open(String baseUrl) {
+        driver.get(baseUrl + "/login");
+    }
+
     public void enterUsername(String username) {
-        driver.findElement(txtUsername).clear();
-        driver.findElement(txtUsername).sendKeys(username);
+        WebElement field = wait.until(ExpectedConditions.visibilityOfElementLocated(txtUsername));
+        field.clear();
+        if (username != null) {
+            field.sendKeys(username);
+        }
     }
 
     public void enterPassword(String password) {
-        driver.findElement(txtPassword).clear();
-        driver.findElement(txtPassword).sendKeys(password);
+        WebElement field = wait.until(ExpectedConditions.visibilityOfElementLocated(txtPassword));
+        field.clear();
+        if (password != null) {
+            field.sendKeys(password);
+        }
     }
 
     public void clickLogin() {
-        driver.findElement(btnLogin).click();
+        WebElement button = wait.until(ExpectedConditions.elementToBeClickable(btnLogin));
+        button.click();
     }
 
     public void login(String username, String password) {
@@ -44,7 +60,13 @@ public class LoginPage {
     }
 
     public String getErrorMessage() {
-        return driver.findElement(lblErrorMessage).getText();
+        WebElement errorEl = wait.until(ExpectedConditions.visibilityOfElementLocated(swalErrorText));
+        return errorEl.getText().trim();
+    }
+
+    public void closeAlertIfPresent() {
+        if (!driver.findElements(swalConfirmBtn).isEmpty()) {
+            wait.until(ExpectedConditions.elementToBeClickable(swalConfirmBtn)).click();
+        }
     }
 }
-
